@@ -15,17 +15,50 @@ function App() {
   const [imageFile, setImageFile] = useState(null);
   const [imagePreview, setImagePreview] = useState(null);
   const [audioFile, setAudioFile] = useState(null);
-  const [phase, setPhase] = useState('idle'); // 'idle' | 'analyzing' | 'result' | 'error'
+  const [phase, setPhase] = useState('idle');
   const [result, setResult] = useState(null);
   const [error, setError] = useState(null);
   const [lastAnalyzedInput, setLastAnalyzedInput] = useState(null);
+  const [activeScenarioType, setActiveScenarioType] = useState('default');
   const fileInputRef = useRef(null);
   const audioInputRef = useRef(null);
+  const mainRef = useRef(null);
+  const loadingRef = useRef(null);
+  const verdictRef = useRef(null);
 
-  const handleSampleSelect = useCallback((content) => {
+  // Manage body class for ambient radial glow
+  useEffect(() => {
+    const body = document.body;
+    body.classList.remove('state-idle', 'state-scanning', 'state-scam', 'state-safe');
+    if (phase === 'analyzing') {
+      body.classList.add('state-scanning');
+    } else if (phase === 'result' && result) {
+      if (result.verdict === 'SCAM' || result.verdict === 'SUSPICIOUS') {
+        body.classList.add('state-scam');
+      } else {
+        body.classList.add('state-safe');
+      }
+    } else {
+      body.classList.add('state-idle');
+    }
+    return () => {
+      body.classList.remove('state-idle', 'state-scanning', 'state-scam', 'state-safe');
+    };
+  }, [phase, result]);
+
+  // Auto-scroll to loading/verdict when phase changes
+  useEffect(() => {
+    if (phase === 'analyzing' && loadingRef.current) {
+      loadingRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } else if (phase === 'result' && verdictRef.current) {
+      verdictRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }, [phase]);
+
+  const handleSampleSelect = useCallback((content, scenarioType = 'default') => {
     setTextValue(content);
     setActiveTab('text');
-    // Auto-trigger analysis after a brief moment for better UX
+    setActiveScenarioType(scenarioType);
     setTimeout(() => handleAnalyze(), 100);
   }, []);
 
@@ -51,9 +84,17 @@ function App() {
     if (audioInputRef.current) audioInputRef.current.value = '';
   }, []);
 
+  // Determine scenario type based on active tab when analyzing custom input
+  const getScenarioTypeForTab = (tab) => {
+    if (tab === 'image') return 'warrant';
+    if (tab === 'audio') return 'call';
+    return 'default';
+  };
+
   const handleAnalyze = useCallback(async () => {
     let userPrompt = '';
     let inlineData = null;
+    const scenarioType = activeScenarioType !== 'default' ? activeScenarioType : getScenarioTypeForTab(activeTab);
 
     if (activeTab === 'text') {
       userPrompt = textValue.trim();
@@ -70,18 +111,19 @@ function App() {
 
     setPhase('analyzing');
     setError(null);
-    setLastAnalyzedInput({ activeTab, textValue: userPrompt, imageFile, audioFile });
+    setLastAnalyzedInput({ activeTab, textValue: userPrompt, imageFile, audioFile, scenarioType });
 
     try {
       const analysis = await analyzeContent(userPrompt, inlineData);
       setResult(analysis);
       setPhase('result');
+      setActiveScenarioType(scenarioType);
     } catch (err) {
       console.error('Analysis error:', err);
       setError(err.message || 'Failed to analyze. Please check your API key and try again.');
       setPhase('error');
     }
-  }, [activeTab, textValue, imageFile, audioFile]);
+  }, [activeTab, textValue, imageFile, audioFile, activeScenarioType]);
 
   const handleNewAnalysis = useCallback(() => {
     setPhase('idle');
@@ -92,14 +134,20 @@ function App() {
     setImagePreview(null);
     setAudioFile(null);
     setActiveTab('text');
+    setActiveScenarioType('default');
     if (fileInputRef.current) fileInputRef.current.value = '';
     if (audioInputRef.current) audioInputRef.current.value = '';
+    // Scroll back to top
+    if (mainRef.current) {
+      mainRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
   }, []);
 
   const handleRetry = useCallback(() => {
     if (lastAnalyzedInput) {
-      const { activeTab: tab, textValue: prompt, imageFile: img, audioFile: aud } = lastAnalyzedInput;
+      const { activeTab: tab, textValue: prompt, imageFile: img, audioFile: aud, scenarioType } = lastAnalyzedInput;
       setActiveTab(tab);
+      setActiveScenarioType(scenarioType || 'default');
       if (tab === 'text') setTextValue(prompt);
       else if (tab === 'image' && img) { setImageFile(img); handleImageChange(img); }
       else if (tab === 'audio' && aud) setAudioFile(aud);
@@ -108,11 +156,12 @@ function App() {
   }, [lastAnalyzedInput, handleAnalyze, handleImageChange]);
 
   return (
-    <div className="min-h-screen bg-zinc-950 text-zinc-100">
+    <div className="min-h-screen">
+      <a href="#main-content" className="skip-link">Skip to main content</a>
       <TopBar />
 
-      <main className="max-w-5xl mx-auto px-4 py-8 space-y-8 pt-20">
-        <SampleButtons onSelect={handleSampleSelect} />
+      <main id="main-content" ref={mainRef} className="max-w-6xl mx-auto px-6 pt-16 pb-10 space-y-6" role="main">
+        <SampleButtons onSelect={handleSampleSelect} activeType={activeScenarioType} />
 
         {phase === 'idle' && (
           <InputTabs
@@ -132,19 +181,25 @@ function App() {
           />
         )}
 
-        {phase === 'analyzing' && <LoadingState />}
+        {phase === 'analyzing' && (
+          <div ref={loadingRef}>
+            <LoadingState scenarioType={activeScenarioType} />
+          </div>
+        )}
 
         {phase === 'error' && <ErrorState message={error} onRetry={handleRetry} />}
 
         {phase === 'result' && result && (
-          <VerdictPanel result={result} onNewAnalysis={handleNewAnalysis} />
+          <div ref={verdictRef}>
+            <VerdictPanel result={result} onNewAnalysis={handleNewAnalysis} scenarioType={activeScenarioType} />
+          </div>
         )}
       </main>
 
-      <footer className="border-t border-zinc-800 py-6 px-4">
-        <div className="max-w-5xl mx-auto text-center text-zinc-600 text-sm space-y-1">
+      <footer className="border-t border-white/[0.04] py-6 px-6">
+        <div className="max-w-6xl mx-auto text-center text-zinc-600 text-sm space-y-1">
           <p>ArrestShield · Built for PromptWars Hackathon</p>
-          <p>Not legal advice. For emergencies, call <a href="tel:1930" className="text-cyan-400 hover:underline">1930</a> (India Cyber Helpline) or local police.</p>
+          <p>Not legal advice. For emergencies, call <a href="tel:1930" className="text-red-400 hover:text-red-300 underline">1930</a> (India Cyber Helpline) or local police.</p>
         </div>
       </footer>
     </div>

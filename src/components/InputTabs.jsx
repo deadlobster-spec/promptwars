@@ -1,10 +1,10 @@
 import { useState, useRef, useCallback } from 'react';
-import { FileText, Image, Mic, Upload, X, Check } from 'lucide-react';
+import { FileText, Image, Mic, Upload, X, ArrowRight, Loader2 } from 'lucide-react';
 
 const TABS = [
-  { id: 'text', label: 'What Are They Saying?', icon: FileText, description: 'Paste the WhatsApp message, SMS, or type what the caller is threatening you with...' },
-  { id: 'image', label: 'Fake Warrant / Notice Screenshot', icon: Image, description: 'Upload a screenshot of a warrant, notice, or WhatsApp forward. We\'ll analyze emblems, formatting, legal jargon, and account details.' },
-  { id: 'audio', label: 'Call Audio / Voice Note', icon: Mic, description: 'Upload a call recording or voice note (.mp3, .wav, .m4a, .ogg). We\'ll analyze vocal coercion and script patterns.' }
+  { id: 'text', label: 'Message or Call Script', icon: FileText, description: 'Paste the WhatsApp message, SMS, or type what the caller is threatening you with...' },
+  { id: 'image', label: 'Screenshot / Warrant', icon: Image, description: 'Upload a screenshot of a warrant, notice, or WhatsApp forward. We\'ll check for fake seals, fake account numbers, and scam language.' },
+  { id: 'audio', label: 'Voice / Call Audio', icon: Mic, description: 'Upload a call recording or voice note (.mp3, .wav, .m4a, .ogg). We\'ll listen for threats, urgency, and payment demands.' }
 ];
 
 const IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/webp'];
@@ -27,10 +27,8 @@ function TabButton({ tab, isActive, onClick }) {
   return (
     <button
       onClick={onClick}
-      className={`flex items-center gap-2 px-4 py-3 rounded-t-xl transition-all duration-200 font-medium text-sm focus:outline-none focus:ring-2 focus:ring-cyan-500/50 ${
-        isActive
-          ? 'bg-zinc-900 border-b-2 border-transparent text-white'
-          : 'bg-zinc-800/50 text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800'
+      className={`flex items-center gap-2 px-4 py-3 transition-all duration-200 font-medium text-sm focus:outline-none focus:ring-2 focus:ring-red-500/40 relative ${
+        isActive ? 'tab-active' : 'tab-inactive'
       }`}
       role="tab"
       aria-selected={isActive}
@@ -39,6 +37,7 @@ function TabButton({ tab, isActive, onClick }) {
     >
       <tab.icon className="w-4 h-4 shrink-0" aria-hidden="true" />
       {tab.label}
+      {isActive && <span className="absolute bottom-0 left-1/2 -translate-x-1/2 w-6 h-0.5 bg-red-500 rounded-full" aria-hidden="true" />}
     </button>
   );
 }
@@ -50,12 +49,12 @@ function TextInputTab({ value, onChange, placeholder }) {
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
-        rows={8}
-        className="w-full min-h-[160px] bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-4 text-base text-white placeholder-zinc-600 focus:outline-none focus:ring-2 focus:ring-cyan-500/50 focus:border-transparent resize-y font-mono text-lg leading-relaxed"
+        rows={7}
+        className="w-full min-h-[150px] bg-black/30 border border-white/[0.06] rounded-lg px-4 py-4 text-base text-white placeholder-zinc-600 focus:outline-none focus:ring-2 focus:ring-red-500/40 focus:border-transparent resize-y leading-relaxed transition-colors font-sans"
         aria-label="Paste or type the suspicious message or call script here"
         spellCheck={false}
       />
-      <p className="text-zinc-500 text-sm text-right">{value.length} characters</p>
+      <p className="text-zinc-500 text-sm text-right">{value.length} / 5000 characters</p>
     </div>
   );
 }
@@ -84,23 +83,24 @@ function ImageInputTab({ file, preview, onFileChange, onRemove, isAnalyzing }) {
   if (file && preview) {
     return (
       <div role="tabpanel" id="panel-image" aria-labelledby="tab-image" className="p-6 space-y-4">
-        <div className="relative bg-zinc-950 border border-zinc-800 rounded-xl overflow-hidden">
-          <img src={preview} alt="Uploaded warrant/notice screenshot" className="w-full h-auto max-h-[400px] object-contain p-4" />
+        <div className="relative bg-black/30 border border-white/[0.06] rounded-lg overflow-hidden">
+          <img src={preview} alt="Uploaded warrant/notice screenshot" className="w-full h-auto max-h-[380px] object-contain p-4" />
           <div className="absolute top-3 right-3">
             <button
               onClick={onRemove}
-              className="p-2 bg-red-500/20 border border-red-500/30 text-red-400 rounded-lg hover:bg-red-500/30 transition-colors"
+              className="p-2 bg-red-500/15 border border-red-500/30 text-red-400 rounded-lg hover:bg-red-500/25 transition-colors"
               aria-label="Remove image"
             >
               <X className="w-4 h-4" aria-hidden="true" />
             </button>
           </div>
         </div>
+        <div className="flex items-center justify-between text-sm">
+          <span className="text-zinc-400 truncate max-w-[200px]">{file.name}</span>
+          <span className="text-zinc-500">{(file.size / 1024).toFixed(1)} KB</span>
+        </div>
         <p className="text-zinc-500 text-sm text-center">
-          {file.name} · {(file.size / 1024).toFixed(1)} KB
-        </p>
-        <p className="text-zinc-600 text-xs text-center">
-          Analyzing emblems, seals, legal formatting, account numbers, and coercive language...
+          Checking for fake seals, fake account numbers, and scam language...
         </p>
       </div>
     );
@@ -111,8 +111,8 @@ function ImageInputTab({ file, preview, onFileChange, onRemove, isAnalyzing }) {
       <div
         onDrop={handleDrop}
         onDragOver={handleDragOver}
-        className={`relative border-2 border-dashed rounded-xl p-8 text-center transition-colors ${
-          isAnalyzing ? 'border-zinc-700 bg-zinc-900/50' : 'border-zinc-700 hover:border-cyan-500/50 hover:bg-zinc-900/50'
+        className={`relative border-2 border-dashed rounded-lg p-10 text-center transition-all duration-200 ${
+          isAnalyzing ? 'border-zinc-700 bg-black/20' : 'border-white/[0.08] hover:border-red-500/40 hover:bg-red-950/10'
         }`}
         role="button"
         tabIndex={0}
@@ -127,15 +127,15 @@ function ImageInputTab({ file, preview, onFileChange, onRemove, isAnalyzing }) {
           disabled={isAnalyzing}
         />
         <div className="flex flex-col items-center gap-4">
-          <div className="p-3 bg-zinc-800/50 border border-zinc-700 rounded-xl">
+          <div className="p-3 bg-white/[0.02] border border-white/[0.06] rounded-xl">
             <Upload className="w-8 h-8 text-zinc-500" aria-hidden="true" />
           </div>
           <div>
-            <p className="text-white text-lg font-medium">Drag &amp; drop screenshot here</p>
+            <p className="text-white text-base font-medium">DROP SCREENSHOT HERE</p>
             <p className="text-zinc-500 text-sm">or click to browse (PNG, JPG, WebP · Max 10MB)</p>
           </div>
-          <p className="text-zinc-600 text-xs max-w-xs">
-            We analyze emblems, seals, legal formatting, account numbers, QR codes, and coercive language.
+          <p className="text-zinc-500 text-sm max-w-xs">
+            We check for fake seals, fake account numbers, and scam language.
           </p>
         </div>
       </div>
@@ -167,24 +167,24 @@ function AudioInputTab({ file, onFileChange, onRemove, isAnalyzing }) {
   if (file) {
     return (
       <div role="tabpanel" id="panel-audio" aria-labelledby="tab-audio" className="p-6 space-y-4">
-        <div className="bg-zinc-950 border border-zinc-800 rounded-xl p-6 flex items-center gap-4">
+        <div className="bg-black/30 border border-white/[0.06] rounded-lg p-6 flex items-center gap-4">
           <div className="p-3 bg-emerald-500/10 border border-emerald-500/30 rounded-xl">
             <Mic className="w-6 h-6 text-emerald-400" aria-hidden="true" />
           </div>
           <div className="flex-1 min-w-0">
-            <p className="text-white font-medium truncate">{file.name}</p>
+            <p className="text-white font-medium truncate text-sm">{file.name}</p>
             <p className="text-zinc-500 text-sm">{(file.size / 1024).toFixed(1)} KB · {file.type}</p>
           </div>
           <button
             onClick={onRemove}
-            className="p-2 bg-red-500/20 border border-red-500/30 text-red-400 rounded-lg hover:bg-red-500/30 transition-colors shrink-0"
+            className="p-2 bg-red-500/15 border border-red-500/30 text-red-400 rounded-lg hover:bg-red-500/25 transition-colors shrink-0"
             aria-label="Remove audio"
           >
             <X className="w-4 h-4" aria-hidden="true" />
           </button>
         </div>
-        <p className="text-zinc-600 text-sm text-center">
-          Analyzing vocal coercion, urgency in tone, scripted threats, isolation demands, and payment instructions...
+        <p className="text-zinc-500 text-sm text-center">
+          Listening for threats, urgency, and payment demands...
         </p>
       </div>
     );
@@ -195,8 +195,8 @@ function AudioInputTab({ file, onFileChange, onRemove, isAnalyzing }) {
       <div
         onDrop={handleDrop}
         onDragOver={handleDragOver}
-        className={`relative border-2 border-dashed rounded-xl p-8 text-center transition-colors ${
-          isAnalyzing ? 'border-zinc-700 bg-zinc-900/50' : 'border-zinc-700 hover:border-cyan-500/50 hover:bg-zinc-900/50'
+        className={`relative border-2 border-dashed rounded-lg p-10 text-center transition-all duration-200 ${
+          isAnalyzing ? 'border-zinc-700 bg-black/20' : 'border-white/[0.08] hover:border-red-500/40 hover:bg-red-950/10'
         }`}
         role="button"
         tabIndex={0}
@@ -211,15 +211,15 @@ function AudioInputTab({ file, onFileChange, onRemove, isAnalyzing }) {
           disabled={isAnalyzing}
         />
         <div className="flex flex-col items-center gap-4">
-          <div className="p-3 bg-zinc-800/50 border border-zinc-700 rounded-xl">
+          <div className="p-3 bg-white/[0.02] border border-white/[0.06] rounded-xl">
             <Mic className="w-8 h-8 text-zinc-500" aria-hidden="true" />
           </div>
           <div>
-            <p className="text-white text-lg font-medium">Drag &amp; drop audio here</p>
+            <p className="text-white text-base font-medium">DROP AUDIO FILE HERE</p>
             <p className="text-zinc-500 text-sm">or click to browse (MP3, WAV, M4A, OGG · Max 10MB)</p>
           </div>
-          <p className="text-zinc-600 text-xs max-w-xs">
-            We analyze vocal coercion, urgency in tone, scripted threats, isolation demands, and payment instructions.
+          <p className="text-zinc-500 text-sm max-w-xs">
+            We listen for threats, urgency, and payment demands.
           </p>
         </div>
       </div>
@@ -228,10 +228,12 @@ function AudioInputTab({ file, onFileChange, onRemove, isAnalyzing }) {
 }
 
 export default function InputTabs({ textValue, onTextChange, imageFile, imagePreview, onImageChange, onImageRemove, audioFile, onAudioChange, onAudioRemove, activeTab, setActiveTab, isAnalyzing, onAnalyze }) {
+  const canAnalyze = activeTab === 'text' ? textValue.trim() : activeTab === 'image' ? imageFile : audioFile;
+
   return (
-    <section className="max-w-5xl mx-auto px-4 pb-6" aria-label="Evidence input">
-      <div className="bg-zinc-900 border border-zinc-800 rounded-2xl overflow-hidden">
-        <div className="border-b border-zinc-800 overflow-x-auto">
+    <section className="max-w-6xl mx-auto px-6 pb-6 animate-fade-in" aria-label="Evidence input">
+      <div className="panel rounded-xl overflow-hidden">
+        <div className="border-b border-white/[0.06] overflow-x-auto bg-black/20">
           <nav className="flex min-w-max" role="tablist" aria-label="Input type">
             {TABS.map((tab) => (
               <TabButton
@@ -244,7 +246,7 @@ export default function InputTabs({ textValue, onTextChange, imageFile, imagePre
           </nav>
         </div>
 
-        <div className="p-2">
+        <div className="p-5">
           {activeTab === 'text' && (
             <TextInputTab
               value={textValue}
@@ -271,30 +273,27 @@ export default function InputTabs({ textValue, onTextChange, imageFile, imagePre
           )}
         </div>
 
-        <div className="border-t border-zinc-800 px-6 py-4">
+        <div className="border-t border-white/[0.06] px-6 py-4 bg-black/20">
           <button
             onClick={onAnalyze}
-            disabled={isAnalyzing || (activeTab === 'text' && !textValue.trim()) || (activeTab === 'image' && !imageFile) || (activeTab === 'audio' && !audioFile)}
-            className="w-full py-4 bg-cyan-500 hover:bg-cyan-600 disabled:bg-zinc-700 disabled:text-zinc-500 disabled:cursor-not-allowed text-zinc-950 font-semibold text-lg rounded-xl transition-colors focus:outline-none focus:ring-2 focus:ring-cyan-500 focus:ring-offset-2 focus:ring-offset-zinc-900 flex items-center justify-center gap-3"
+            disabled={isAnalyzing || !canAnalyze}
+            className="cta-primary w-full py-4 rounded-lg flex items-center justify-center gap-3 disabled:opacity-40 disabled:cursor-not-allowed"
             aria-label={isAnalyzing ? 'Analyzing...' : 'Check if this is a scam'}
           >
             {isAnalyzing ? (
               <>
-                <svg className="animate-spin h-6 w-6" viewBox="0 0 24 24" aria-hidden="true">
-                  <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none" />
-                  <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
-                </svg>
-                Analyzing coercion patterns &amp; legal red flags...
+                <Loader2 className="w-5 h-5 animate-spin" aria-hidden="true" />
+                <span>Checking...</span>
               </>
             ) : (
               <>
-                <Check className="w-5 h-5" aria-hidden="true" />
-                Check If This Is a Scam
+                <span>Check If This Is a Scam</span>
+                <ArrowRight className="w-5 h-5" aria-hidden="true" />
               </>
             )}
           </button>
-          <p className="text-center text-zinc-500 text-xs mt-2">
-            Runs entirely in your browser · No data stored · Powered by Gemini 2.5 Flash
+          <p className="text-center text-zinc-500 text-sm mt-2">
+            Private · Nothing is saved · Powered by Gemini 3.5 Flash Lite
           </p>
         </div>
       </div>
