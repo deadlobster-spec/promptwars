@@ -1,3 +1,4 @@
+import React from 'react';
 import { ShieldAlert, FileText, CheckCircle } from 'lucide-react';
 
 const SAMPLES = [

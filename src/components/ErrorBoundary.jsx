@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import React from 'react';
 import { Shield, Phone, RefreshCw } from 'lucide-react';
 
 /**

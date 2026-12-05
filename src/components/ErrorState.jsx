@@ -1,3 +1,4 @@
+import React from 'react';
 import { AlertCircle, RefreshCw, Terminal } from 'lucide-react';
 
 export default function ErrorState({ message, onRetry }) {

@@ -2,6 +2,7 @@
  * ContextualAnimation - Minimal SVG + CSS motion visuals for each scenario type
  * Renders during Loading state and as a compact telemetry card in Verdict view
  */
+import React from 'react';
 import { Phone, FileText, Shield, CheckCircle, Waves, Search, Check } from 'lucide-react';
 
 const SCENARIO_CONFIG = {
