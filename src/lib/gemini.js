@@ -1,6 +1,6 @@
 import { GoogleGenAI } from '@google/genai';
 
-const ai = new GoogleGenAI({ apiKey: import.meta.env.VITE_GEMINI_API_KEY });
+const ai = new GoogleGenAI({ apiKey: import.meta.env.VITE_GEMINI_API_KEY, httpOptions: { apiVersion: 'v1beta' } });
 
 const SYSTEM_INSTRUCTION = `
 You are ArrestShield, an AI assistant specialized in detecting Digital Arrest scams and fake authority coercion in India.
@@ -92,7 +92,7 @@ export async function analyzeContent(userPrompt, inlineData = null) {
   }
 
   const response = await ai.models.generateContent({
-    model: 'gemini-2.5-flash',
+    model: 'gemini-3.5-flash-lite',
     contents,
     config: {
       systemInstruction: SYSTEM_INSTRUCTION,

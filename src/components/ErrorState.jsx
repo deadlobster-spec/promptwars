@@ -9,7 +9,7 @@ export default function ErrorState({ message, onRetry }) {
         </div>
         <div>
           <h2 className="text-xl font-semibold text-red-300 mb-2">Analysis Failed</h2>
-          <p className="text-zinc-400 max-w-md mx-auto">{message}</p>
+          <p className="text-zinc-400 max-w-full mx-auto break-all">{message}</p>
         </div>
         <button
           onClick={onRetry}
